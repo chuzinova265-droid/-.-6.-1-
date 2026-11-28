@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Умная ракета - Учимся читать</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Arial, sans-serif;
+    background: #e0f7fa;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+  .game-wrapper {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .robot-container {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+  .robot-container iframe {
+    width: 100%; height: 100%;
+    border: none;
+    pointer-events: none;
+  }
+  .game-panel {
+    position: absolute;
+    top: 0; right: 0;
+    width: 48%; height: 100%;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 100px 15px 15px 15px;
+    overflow-y: auto;
+  }
+  .game-header { 
+    text-align: center; 
+    margin-bottom: 5px; 
+    width: 100%;
+    margin-top: 10px;
+  }
+  .game-header h1 {
+    color: #00008B;
+    font-size: clamp(1.2rem, 2.2vw, 1.8rem);
+    margin-bottom: 2px;
+    font-weight: bold;
+    line-height: 1.1;
+  }
+  .game-header h2 {
+    color: #008000;
+    font-size: clamp(0.9rem, 1.6vw, 1.2rem);
+    font-weight: bold;
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+  .adult-instruction {
+    display: block;
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+    color: #3E2723;
+    font-size: clamp(0.75rem, 1.3vw, 0.95rem);
+    margin-top: 4px;
+    line-height: 1.3;
+    text-align: center;
+    background: transparent;
+    border: none;
+    padding: 4px 10px;
+  }
+  
+  .score-board {
+    margin-top: 10px;
+    margin-bottom: 10px;
+    text-align: center;
+    padding: 6px 12px;
+  }
+  .score-text {
+    color: #DC143C;
+    font-weight: bold;
+    font-size: clamp(1rem, 1.8vw, 1.3rem);
+  }
+  
+  .syllable-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 10px;
+    width: 95%;
+    max-width: 650px;
+    aspect-ratio: 5 / 3.2;
+    margin-top: 0;
+  }
+  .grid-cell {
+    background: rgba(255,255,255,0.7);
+    border: 3px solid #f5deb3;
+    border-radius: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: 900;
+    font-size: clamp(2rem, 3.5vw, 3rem);
+    cursor: pointer;
+    user-select: none;
+  }
+  .grid-cell:hover {
+    transform: scale(1.05);
+    background: rgba(255,255,255,0.95);
+  }
+  .grid-cell.completed {
+    background-color: rgba(212,237,218,0.95);
+    border-color: #28a745;
+    box-shadow: 0 0 10px #28a745;
+  }
+  .grid-cell:nth-child(5n+1) { color: #E91E63; }
+  .grid-cell:nth-child(5n+2) { color: #2196F3; }
+  .grid-cell:nth-child(5n+3) { color: #FF9800; }
+  .grid-cell:nth-child(5n+4) { color: #9C27B0; }
+  .grid-cell:nth-child(5n+5) { color: #008000; }
+  
+  .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+    width: 100%;
+  }
+  .buttons-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .rocket-parking {
+    font-size: 2.8rem;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    margin: 0 2px;
+    line-height: 1;
+  }
+  .rocket-parking.dragging {
+    position: fixed !important;
+    z-index: 9999 !important;
+    cursor: grabbing;
+    pointer-events: none;
+  }
+  .mic-section { display: flex; align-items: center; gap: 8px; }
+  .mic-btn {
+    font-size: 2.2rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 5px;
+    display: inline-block;
+  }
+  .mic-btn.wiggle-active { animation: micWiggle 0.8s ease-in-out; }
+  @keyframes micWiggle {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    15% { transform: rotate(-25deg) scale(1.3); }
+    30% { transform: rotate(25deg) scale(1.3); }
+    45% { transform: rotate(-20deg) scale(1.2); }
+    60% { transform: rotate(20deg) scale(1.2); }
+    75% { transform: rotate(-10deg) scale(1.1); }
+    90% { transform: rotate(10deg) scale(1.1); }
+  }
+  .mic-text {
+    font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+    font-weight: bold;
+    color: #333;
+  }
+  .task-btn, .end-btn {
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    font-size: clamp(0.85rem, 1.5vw, 1.05rem);
+    font-weight: bold;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.3s;
+    white-space: nowrap;
+  }
+  .task-btn:active, .end-btn:active { transform: scale(0.95); }
+  .task-btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+  .end-btn { background: linear-gradient(135deg, #FF6B6B 0%, #EE5D6C 100%); }
+  .end-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  
+  .adult-command-display {
+    width: 100%;
+    max-width: 650px;
+    font-size: clamp(0.85rem, 1.4vw, 1.1rem);
+    color: #00008B;
+    font-weight: bold;
+    text-align: center;
+    padding: 8px 12px;
+    background: rgba(255,255,255,0.9);
+    border-radius: 12px;
+    border: 2px dashed #00008B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 4px;
+  }
+
+  .hearts-container {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 50;
+    display: none;
+  }
+  .heart {
+    position: absolute;
+    bottom: -50px;
+    font-size: 1.5rem;
+    animation: flyUp 3s linear forwards;
+    opacity: 0;
+  }
+  @keyframes flyUp {
+    0% { transform: translateY(0) scale(0.5) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(-100vh) scale(1.2) rotate(360deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<main class="game-wrapper">
+  <figure class="robot-container">
+    <iframe id="robotFrame"></iframe>
+  </figure>
+
+  <section class="game-panel">
+    <header class="game-header">
+      <h1>Умная ракета</h1>
+      <h2>Учимся читать</h2>
+      <span class="adult-instruction">Взрослый читает команды под таблицей, нажимая каждый раз на кнопку "Старт".</span>
+    </header>
+
+    <output class="score-board">
+      <span class="score-text">Верных ответов: <span id="scoreValue">0</span> из 15</span>
+    </output>
+
+    <div class="syllable-grid">
+      <div class="grid-cell" data-value="УМ">УМ</div>
+      <div class="grid-cell" data-value="И">И</div>
+      <div class="grid-cell" data-value="ОН">ОН</div>
+      <div class="grid-cell" data-value="А">А</div>
+      <div class="grid-cell" data-value="ЫН">ЫН</div>
+      
+      <div class="grid-cell" data-value="ОМ">ОМ</div>
+      <div class="grid-cell" data-value="У">У</div>
+      <div class="grid-cell" data-value="ИН">ИН</div>
+      <div class="grid-cell" data-value="ЫМ">ЫМ</div>
+      <div class="grid-cell" data-value="АМ">АМ</div>
+      
+      <div class="grid-cell" data-value="Ы">Ы</div>
+      <div class="grid-cell" data-value="АН">АН</div>
+      <div class="grid-cell" data-value="О">О</div>
+      <div class="grid-cell" data-value="ИМ">ИМ</div>
+      <div class="grid-cell" data-value="УН">УН</div>
+    </div>
+
+    <div class="controls">
+      <div class="mic-section">
+        <button class="mic-btn" id="micBtn">🎤</button>
+        <span class="mic-text">Нажми на микрофон!</span>
+      </div>
+
+      <div class="buttons-row">
+        <button class="task-btn" id="taskBtn">Старт!</button>
+        <div id="rocket" class="rocket-parking">🚀</div>
+        <button class="end-btn disabled" id="endGameBtn">Игра закончена</button>
+      </div>
+      
+      <div id="adultCommand" class="adult-command-display"></div>
+    </div>
+
+    <div id="heartsContainer" class="hearts-container"></div>
+  </section>
+</main>
+
+<script>
+  const robotCode = `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html, body { width: 100%; height: 100%; overflow: hidden; background: #e0f7fa; }
+.scene { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; }
+.scene svg { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div class="scene">
+<svg viewBox="0 0 700 350" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff9c4" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#fff9c4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4fc3f7"/>
+      <stop offset="100%" stop-color="#0288d1"/>
+    </linearGradient>
+    <linearGradient id="bellyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e1f5fe"/>
+      <stop offset="100%" stop-color="#b3e5fc"/>
+    </linearGradient>
+    <linearGradient id="metalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cfd8dc"/>
+      <stop offset="50%" stop-color="#90a4ae"/>
+      <stop offset="100%" stop-color="#607d8b"/>
+    </linearGradient>
+    <filter id="softShadow"><feGaussianBlur stdDeviation="1"/></filter>
+    <filter id="earthGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g transform="scale(0.4375, 0.2917)">
+    <rect width="1600" height="1200" fill="#e0f7fa"/>
+    <circle cx="150" cy="150" r="155" fill="#fff" opacity="0.35" filter="url(#softShadow)"/>
+    <circle cx="150" cy="150" r="148" fill="#fff" opacity="0.25" filter="url(#softShadow)"/>
+    <image href="https://kimi-web-img.moonshot.cn/img/static.vecteezy.com/087adc359febe741f9180bd0cb8277b07b9b09be.png" x="10" y="10" width="280" height="280" opacity="0.95" filter="url(#earthGlow)"/>
+    <g transform="translate(280, 60) scale(1.8) rotate(-20, 50, 50)">
+      <polygon points="50,90 20,220 80,220" fill="#81d4fa" opacity="0.3"><animate attributeName="opacity" values="0.3;0.6;0.3" dur="2s" repeatCount="indefinite"/></polygon>
+      <ellipse cx="50" cy="55" rx="30" ry="20" fill="#b3e5fc" stroke="#4fc3f7" stroke-width="2"/>
+      <ellipse cx="50" cy="50" rx="20" ry="12" fill="#e1f5fe" opacity="0.6"/>
+      <ellipse cx="50" cy="80" rx="55" ry="20" fill="#78909c" stroke="#546e7a" stroke-width="2"/>
+      <ellipse cx="50" cy="75" rx="48" ry="14" fill="#90a4ae"/>
+      <circle cx="15" cy="80" r="7" fill="#ffeb3b"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/></circle>
+      <circle cx="35" cy="88" r="7" fill="#ffeb3b"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite" begin="0.3s"/></circle>
+      <circle cx="65" cy="88" r="7" fill="#ffeb3b"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite" begin="0.6s"/></circle>
+      <circle cx="85" cy="80" r="7" fill="#ffeb3b"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite" begin="0.9s"/></circle>
+      <animateTransform attributeName="transform" type="translate" values="280,60; 280,50; 280,60" dur="3s" repeatCount="indefinite"/>
+    </g>
+    <g transform="translate(820, 50)">
+      <rect x="0" y="0" width="730" height="1100" fill="#fff8e7" stroke="#f5deb3" stroke-width="8" rx="40" ry="40"/>
+      <rect x="25" y="25" width="680" height="1050" fill="#fffaf0" stroke="#f5deb3" stroke-width="3" rx="30" ry="30"/>
+    </g>
+    <g transform="translate(370, 0) scale(0.78, 1) translate(-370, 0)">
+      <circle cx="220" cy="1080" r="50" fill="#455a64"/><circle cx="220" cy="1080" r="32" fill="#78909c"/><circle cx="220" cy="1080" r="15" fill="#cfd8dc"/><circle cx="220" cy="1080" r="6" fill="#eceff1"/>
+      <circle cx="500" cy="1080" r="50" fill="#455a64"/><circle cx="500" cy="1080" r="32" fill="#78909c"/><circle cx="500" cy="1080" r="15" fill="#cfd8dc"/><circle cx="500" cy="1080" r="6" fill="#eceff1"/>
+      <circle cx="360" cy="1090" r="42" fill="#37474f"/><circle cx="360" cy="1090" r="26" fill="#546e7a"/>
+      <rect x="200" y="720" width="340" height="360" rx="65" fill="url(#bodyGrad)"/>
+      <rect x="240" y="835" width="260" height="190" rx="40" fill="url(#bellyGrad)"/>
+      <circle cx="280" cy="875" r="11" fill="#4caf50"/><circle cx="315" cy="875" r="11" fill="#ff9800"/><circle cx="350" cy="875" r="11" fill="#f44336"/>
+      <rect x="280" y="915" width="170" height="17" rx="9" fill="#b0bec5"/>
+      <rect x="280" y="915" width="115" height="17" rx="9" fill="#4caf50"><animate attributeName="width" values="30;170;60;140;30" dur="4s" repeatCount="indefinite"/></rect>
+      <circle cx="280" cy="960" r="14" fill="#ffeb3b" opacity="0.8"/><circle cx="320" cy="960" r="14" fill="#e1f5fe" opacity="0.8"/><circle cx="360" cy="960" r="14" fill="#ffccbc" opacity="0.8"/>
+      <rect x="130" y="835" width="65" height="105" rx="20" fill="url(#bodyGrad)" transform="rotate(25, 162, 887)"/>
+      <circle cx="148" cy="940" r="28" fill="#0288d1"/><circle cx="148" cy="940" r="19" fill="#b3e5fc"/>
+      <rect x="133" y="960" width="12" height="28" rx="6" fill="#0288d1" transform="rotate(-10, 139, 974)"/>
+      <rect x="148" y="964" width="12" height="28" rx="6" fill="#0288d1"/>
+      <rect x="163" y="960" width="12" height="28" rx="6" fill="#0288d1" transform="rotate(10, 169, 974)"/>
+      <rect x="530" y="835" width="65" height="105" rx="20" fill="url(#bodyGrad)" transform="rotate(-25, 562, 887)"/>
+      <circle cx="535" cy="920" r="25" fill="#0288d1"/><circle cx="535" cy="920" r="17" fill="#b3e5fc"/>
+      <rect x="507" y="933" width="11" height="25" rx="6" fill="#0288d1" transform="rotate(-10, 512, 945)"/>
+      <rect x="522" y="937" width="11" height="25" rx="6" fill="#0288d1"/>
+      <rect x="537" y="933" width="11" height="25" rx="6" fill="#0288d1" transform="rotate(10, 542, 945)"/>
+      <rect x="310" y="675" width="85" height="55" rx="14" fill="url(#metalGrad)"/>
+      <rect x="323" y="682" width="58" height="9" rx="5" fill="#78909c"/>
+      <rect x="323" y="696" width="58" height="9" rx="5" fill="#78909c"/>
+      <rect x="323" y="710" width="58" height="9" rx="5" fill="#78909c"/>
+      <rect x="200" y="520" width="340" height="225" rx="80" fill="url(#bodyGrad)"/>
+      <ellipse cx="280" cy="565" rx="75" ry="28" fill="#fff" opacity="0.25" transform="rotate(-15, 280, 565)"/>
+      <rect x="160" y="580" width="42" height="70" rx="14" fill="url(#metalGrad)"/>
+      <rect x="538" y="580" width="42" height="70" rx="14" fill="url(#metalGrad)"/>
+      <line x1="181" y1="580" x2="130" y2="470" stroke="url(#metalGrad)" stroke-width="11" stroke-linecap="round"/>
+      <circle cx="130" cy="470" r="25" fill="#ffeb3b" stroke="#fbc02d" stroke-width="3"><animate attributeName="fill" values="#ffeb3b;#fff176;#ffeb3b" dur="0.8s" repeatCount="indefinite"/><animate attributeName="r" values="25;30;25" dur="0.8s" repeatCount="indefinite"/></circle>
+      <circle cx="130" cy="470" r="11" fill="#fff"/>
+      <circle cx="130" cy="470" r="50" fill="url(#glow)"><animate attributeName="opacity" values="0.6;0.2;0.6" dur="0.8s" repeatCount="indefinite"/></circle>
+      <line x1="559" y1="580" x2="610" y2="470" stroke="url(#metalGrad)" stroke-width="11" stroke-linecap="round"/>
+      <circle cx="610" cy="470" r="25" fill="#ffeb3b" stroke="#fbc02d" stroke-width="3"><animate attributeName="fill" values="#ffeb3b;#fff176;#ffeb3b" dur="1.2s" repeatCount="indefinite"/><animate attributeName="r" values="25;30;25" dur="1.2s" repeatCount="indefinite"/></circle>
+      <circle cx="610" cy="470" r="11" fill="#fff"/>
+      <circle cx="610" cy="470" r="50" fill="url(#glow)"><animate attributeName="opacity" values="0.6;0.2;0.6" dur="1.2s" repeatCount="indefinite"/></circle>
+      <ellipse cx="285" cy="630" rx="62" ry="70" fill="#fff" stroke="#01579b" stroke-width="5"/>
+      <ellipse cx="285" cy="630" rx="48" ry="56" fill="#e3f2fd"/>
+      <circle cx="285" cy="630" r="32" fill="#1565c0"><animate attributeName="cy" values="630;624;630;636;630" dur="5s" repeatCount="indefinite"/></circle>
+      <circle cx="285" cy="630" r="17" fill="#0d47a1"><animate attributeName="cy" values="630;624;630;636;630" dur="5s" repeatCount="indefinite"/></circle>
+      <circle cx="302" cy="648" r="6" fill="#fff" opacity="0.7"><animate attributeName="cy" values="648;642;648;654;648" dur="5s" repeatCount="indefinite"/></circle>
+      <ellipse cx="455" cy="630" rx="62" ry="70" fill="#fff" stroke="#01579b" stroke-width="5"/>
+      <ellipse cx="455" cy="630" rx="48" ry="56" fill="#e3f2fd"/>
+      <circle cx="455" cy="630" r="32" fill="#1565c0"><animate attributeName="cy" values="630;624;630;636;630" dur="5s" repeatCount="indefinite"/></circle>
+      <circle cx="455" cy="630" r="17" fill="#0d47a1"><animate attributeName="cy" values="630;624;630;636;630" dur="5s" repeatCount="indefinite"/></circle>
+      <circle cx="472" cy="648" r="6" fill="#fff" opacity="0.7"><animate attributeName="cy" values="648;642;648;654;648" dur="5s" repeatCount="indefinite"/></circle>
+      <rect x="220" y="557" width="130" height="0" fill="#0288d1" rx="14"><animate attributeName="height" values="0;76;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.05;0.1"/></rect>
+      <rect x="390" y="557" width="130" height="0" fill="#0288d1" rx="14"><animate attributeName="height" values="0;76;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.05;0.1"/></rect>
+      <path d="M 300 700 Q 370 740 440 700" stroke="#01579b" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M 300 700 Q 370 740 440 700" stroke="#4fc3f7" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="370" cy="750" rx="135" ry="12" fill="#000" opacity="0.1" filter="url(#softShadow)"/>
+      <circle cx="218" cy="775" r="7" fill="#90a4ae"/><circle cx="522" cy="775" r="7" fill="#90a4ae"/><circle cx="218" cy="1065" r="7" fill="#90a4ae"/><circle cx="522" cy="1065" r="7" fill="#90a4ae"/>
+      <circle cx="470" cy="820" r="20" fill="#fff" opacity="0.3"/>
+      <text x="470" y="827" text-anchor="middle" font-family="monospace" font-size="18" fill="#01579b" opacity="0.6" font-weight="bold">R1</text>
+
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0,0; 0,-8; 0,0" dur="2.5s" repeatCount="indefinite"/>
+        <path d="M 240 430 
+                 Q 220 400 260 395 
+                 Q 275 370 310 380 
+                 Q 340 355 375 375 
+                 Q 415 360 435 390 
+                 Q 475 395 465 425 
+                 Q 480 455 445 465 
+                 Q 430 490 395 480 
+                 Q 365 500 335 485 
+                 Q 300 495 280 475 
+                 Q 245 475 240 430 Z"
+              fill="#ffffff" stroke="#0288d1" stroke-width="4" stroke-linejoin="round"/>
+        <text x="352" y="445" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="bold" fill="#00008B">Учись читать!</text>
+      </g>
+    </g>
+  </g>
+</svg>
+</div>
+</body>
+</html>`;
+
+  document.getElementById('robotFrame').srcdoc = robotCode;
+
+  const rocket = document.getElementById('rocket');
+  const taskBtn = document.getElementById('taskBtn');
+  const micBtn = document.getElementById('micBtn');
+  const endGameBtn = document.getElementById('endGameBtn');
+  const scoreValue = document.getElementById('scoreValue');
+  const heartsContainer = document.getElementById('heartsContainer');
+  const adultCommandDisplay = document.getElementById('adultCommand');
+
+  let score = 0;
+  let currentTarget = '';
+  let currentCommandText = '';
+  let isDragging = false;
+  let dragOffsetX = 0, dragOffsetY = 0;
+  let isTaskCompleted = true;
+  
+  // МАССИВ КЛЕТОК, ГДЕ БЫЛИ ДОПУЩЕНЫ ОШИБКИ
+  // Если клетка здесь — значит, при правильном ответе в ней счётчик НЕ увеличивается
+  let mistakenCells = new Set();
+
+  const COMMANDS = [
+    { text: "Ракета летит на букву А.", target: "А" },
+    { text: "Ракета летит на буквы ОМ.", target: "ОМ" },
+    { text: "Ракета летит на буквы ИН.", target: "ИН" },
+    { text: "Ракета летит на букву Ы.", target: "Ы" },
+    { text: "Ракета летит на буквы АМ.", target: "АМ" },
+    { text: "Ракета летит на буквы ОН.", target: "ОН" },
+    { text: "Ракета летит на букву У.", target: "У" },
+    { text: "Ракета летит на буквы ИМ.", target: "ИМ" },
+    { text: "Ракета летит на буквы УМ.", target: "УМ" },
+    { text: "Ракета летит на букву О.", target: "О" },
+    { text: "Ракета летит на буквы АН.", target: "АН" },
+    { text: "Ракета летит на букву И.", target: "И" },
+    { text: "Ракета летит на буквы ЫН.", target: "ЫН" },
+    { text: "Ракета летит на буквы УН.", target: "УН" },
+    { text: "Ракета летит на буквы ЫМ.", target: "ЫМ" }
+  ];
+
+  let availableCommands = [];
+
+  function speak(text) {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ru-RU';
+      utterance.rate = 0.9;
+      utterance.pitch = 1.1;
+      window.speechSynthesis.speak(utterance);
+    }
+  }
+
+  function shuffleArray(array) {
+    const arr = [...array];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function initGame() {
+    availableCommands = shuffleArray(COMMANDS);
+  }
+
+  function playWinSound() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioContext();
+      if (ctx.state === 'suspended') ctx.resume();
+      
+      const now = ctx.currentTime;
+      const arpFreqs = [261.63, 329.63, 392.00, 523.25];
+      
+      arpFreqs.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const startTime = now + i * 0.08;
+        gain.gain.setValueAtTime(0, startTime);
+        gain.gain.linearRampToValueAtTime(0.3, startTime + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.25);
+        osc.start(startTime);
+        osc.stop(startTime + 0.25);
+      });
+
+      const chordStart = now + 0.35;
+      arpFreqs.forEach(freq => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        gain.gain.setValueAtTime(0, chordStart);
+        gain.gain.linearRampToValueAtTime(0.2, chordStart + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.01, chordStart + 1.2);
+        osc.start(chordStart);
+        osc.stop(chordStart + 1.2);
+      });
+    } catch (e) {
+      console.log("Audio play failed:", e);
+    }
+  }
+
+  function checkAnswer(droppedCell) {
+    // Если команда ещё не задана — ничего не делаем
+    if (!currentTarget) {
+      resetRocket();
+      return;
+    }
+
+    if (!droppedCell || !droppedCell.classList.contains('grid-cell')) {
+      speak('Ошибка!');
+      isTaskCompleted = false;
+      setTimeout(resetRocket, 1000);
+      return;
+    }
+
+    const cellValue = droppedCell.dataset.value.trim().toUpperCase();
+    const target = currentTarget.trim().toUpperCase();
+
+    // Если клетка уже была заполнена ранее — ничего не делаем
+    if (droppedCell.classList.contains('completed')) {
+      resetRocket();
+      return;
+    }
+
+    if (cellValue === target) {
+      // Правильный ответ!
+      droppedCell.classList.add('completed');
+      
+      // НО! Если в этой клетке ранее была допущена ошибка — счётчик НЕ увеличиваем
+      if (!mistakenCells.has(cellValue)) {
+        score++;
+        scoreValue.textContent = score;
+        playWinSound();
+      } else {
+        // Клетка подсвечивается, но звук победы не играем (ошибка уже была)
+        // Можно добавить тихий звук подтверждения, если нужно
+      }
+      
+      isTaskCompleted = true;
+      
+      if (score >= 15) {
+        endGameBtn.classList.remove('disabled');
+        adultCommandDisplay.textContent = "Поздравляем! Все ракеты посажены! Нажми 'Игра закончена'!";
+      }
+      resetRocket();
+    } else {
+      // Ошибка! Запоминаем, что в клетке, куда попал ребёнок, была ошибка
+      // И в текущей целевой клетке тоже была ошибка (ребёнок промахнулся)
+      mistakenCells.add(target);
+      
+      speak('Ошибка!');
+      isTaskCompleted = false;
+      setTimeout(resetRocket, 1000);
+    }
+  }
+
+  function resetRocket() {
+    rocket.classList.remove('dragging');
+    rocket.style.position = '';
+    rocket.style.left = '';
+    rocket.style.top = '';
+    rocket.style.width = '';
+  }
+
+  function startDrag(e) {
+    if (score >= 15) return;
+    isDragging = true;
+    const touch = e.touches ? e.touches[0] : e;
+    const rect = rocket.getBoundingClientRect();
+    dragOffsetX = touch.clientX - rect.left;
+    dragOffsetY = touch.clientY - rect.top;
+    rocket.classList.add('dragging');
+    rocket.style.position = 'fixed';
+    rocket.style.left = rect.left + 'px';
+    rocket.style.top = rect.top + 'px';
+    rocket.style.width = rect.width + 'px';
+    e.preventDefault();
+  }
+
+  function onDrag(e) {
+    if (!isDragging) return;
+    const touch = e.touches ? e.touches[0] : e;
+    rocket.style.left = (touch.clientX - dragOffsetX) + 'px';
+    rocket.style.top = (touch.clientY - dragOffsetY) + 'px';
+    e.preventDefault();
+  }
+
+  function endDrag(e) {
+    if (!isDragging) return;
+    isDragging = false;
+    const touch = e.changedTouches ? e.changedTouches[0] : e;
+    const x = touch.clientX;
+    const y = touch.clientY;
+    rocket.style.display = 'none';
+    const elemBelow = document.elementFromPoint(x, y);
+    rocket.style.display = '';
+    const cell = elemBelow ? elemBelow.closest('.grid-cell') : null;
+    checkAnswer(cell);
+  }
+
+  rocket.addEventListener('mousedown', startDrag);
+  rocket.addEventListener('touchstart', startDrag, {passive: false});
+  document.addEventListener('mousemove', onDrag);
+  document.addEventListener('touchmove', onDrag, {passive: false});
+  document.addEventListener('mouseup', endDrag);
+  document.addEventListener('touchend', endDrag);
+
+  taskBtn.addEventListener('click', () => {
+    if (score >= 15) {
+      adultCommandDisplay.textContent = "Все задания уже выполнены!";
+      return;
+    }
+    
+    if (!isTaskCompleted) {
+      adultCommandDisplay.textContent = "Сначала посади ракету правильно!";
+      setTimeout(() => {
+        adultCommandDisplay.textContent = currentCommandText;
+      }, 1500);
+      return;
+    }
+    
+    if (availableCommands.length > 0) {
+      const cmd = availableCommands.shift();
+      currentTarget = cmd.target;
+      currentCommandText = cmd.text;
+      adultCommandDisplay.textContent = currentCommandText;
+      isTaskCompleted = false;
+    } else {
+      adultCommandDisplay.textContent = "Команды закончились.";
+    }
+  });
+  
+  micBtn.addEventListener('click', () => {
+    speak('Слушай команду взрослого. Твоя задача - правильно посадить ракету в клетку!');
+    micBtn.classList.remove('wiggle-active');
+    void micBtn.offsetWidth;
+    micBtn.classList.add('wiggle-active');
+    setTimeout(() => {
+      micBtn.classList.remove('wiggle-active');
+    }, 800);
+  });
+  
+  endGameBtn.addEventListener('click', () => {
+    if (score >= 15) {
+      startHeartAnimation();
+    }
+  });
+
+  let heartInterval = null;
+
+  function startHeartAnimation() {
+    heartsContainer.style.display = 'block';
+    const colors = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#FF9FF3', '#54A0FF'];
+    const hearts = ['❤️', '💖', '💕', '💗', '💝'];
+    
+    function createHeart() {
+      const heart = document.createElement('div');
+      heart.classList.add('heart');
+      heart.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+      heart.style.left = Math.random() * 100 + '%';
+      heart.style.color = colors[Math.floor(Math.random() * colors.length)];
+      heart.style.animationDuration = (Math.random() * 2 + 2) + 's';
+      heartsContainer.appendChild(heart);
+      setTimeout(() => heart.remove(), 4000);
+    }
+    
+    for (let i = 0; i < 30; i++) {
+      setTimeout(createHeart, i * 100);
+    }
+    
+    heartInterval = setInterval(createHeart, 200);
+    setTimeout(() => { clearInterval(heartInterval); }, 5000);
+  }
+
+  initGame();
+</script>
+</body>
+</html>
